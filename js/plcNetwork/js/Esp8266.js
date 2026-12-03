@@ -79,7 +79,7 @@ var netCallbacks = {
         } else {
           socks[sckt] = undefined;
           setTimeout(function() {
-            throw new Error("CIPSERVER failed ("+(d?d:"Timeout")+")");
+            H.Logger.Service.Log({service: "Network", level: 'E', msg: `CIPSERVER failed (${d?d:"Timeout"})`});
           }, 0);
         }
       });
@@ -316,29 +316,29 @@ var wifiFuncs = {
   connect : function(ssid, pass, callback) {
     at.cmd("AT+CWMODE=1\r\n", 1000, function(cwm) {
       if (cwm!="no change" && cwm!="OK") callback("CWMODE failed: "+(cwm?cwm:"Timeout"));
-      else at.cmd("AT+CWJAP="+JSON.stringify(ssid)+","+JSON.stringify(pass.password)+"\r\n", 20000, function cb(d) {
+      else at.cmd("AT+CWJAP="+JSON.stringify(ssid)+","+JSON.stringify(pass.password)+"\r\n", 15000, function cb(d) {
         if (["WIFI DISCONNECT","WIFI CONNECTED","WIFI GOT IP","+CWJAP:1"].indexOf(d)>=0) return cb;
         if (d!="OK") setTimeout(callback,0,"WiFi connect failed: "+(d?d:"Timeout"));
         else setTimeout(callback,0,null);
       });
     });
   },
-  scan: function(callback) {
+  disconnect : function(callback) {
+    at.cmd("AT+ CWQAP\r\n", 1000, function(d) {
+      callback(d);
+    });
+  },
+  scan: function (callback) {
     var aps = [];
-    at.cmdReg('AT+CWLAP\r\n', 5000, '+CWLAP:', function(d) {
-        var ap = d.slice(8, -1).split(',');
-        //console.log(d);
-        aps.push({
-          ssid: JSON.parse(ap[1]),
-          enc: ENCR_FLAGS[ap[0]],
-          signal: parseInt(ap[2]),
-          mac: JSON.parse(ap[3])
-        });
-      },
-      function() {
-        callback(null, aps);
-      }
-    );
+    at.cmdReg("AT+CWLAP\r\n", 5000, "+CWLAP:",
+              function(d) {
+                var ap = d.slice(8,-1).split(",");
+                aps.push({ ssid : JSON.parse(ap[1]),
+                           enc: ENCR_FLAGS[ap[0]],
+                           signal: parseInt(ap[2]),
+                           mac : JSON.parse(ap[3]) });
+              },
+              function() { callback(null, aps); });
   },
   getConnectedAP : function(callback) {
     var con;
@@ -430,15 +430,19 @@ var wifiFuncs = {
 
 
 exports.setup = function(usart, connectedCallback) {
+  netCallbacks.on('err', function(e) {
+    wifiFuncs.emit('err', e);
+  });
+
   wifiFuncs.at = at = require("AT").connect(usart);
   require("NetworkJS").create(netCallbacks);
   at.register("+IPD", ipdHandler);
-  at.register("+CW", line => { // handle +CWJAP/etc
+  /*at.register("+CW", line => { // handle +CWJAP/etc
     var end = line.indexOf("\n");
     if (end<0) return line;
     //print("+CW", line);
     return line.substr(end+1);
-  });
+  });*/
   at.registerLine("0,CONNECT", sckOpen);
   at.registerLine("1,CONNECT", sckOpen);
   at.registerLine("2,CONNECT", sckOpen);

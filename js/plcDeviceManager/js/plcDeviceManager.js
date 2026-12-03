@@ -125,7 +125,7 @@ class ClassDeviceManager {
     InitBuses() {
         let config = Process.GetBusesConfig();
 
-        for (let busName of Object.keys(config)) {
+        for (let busName of Object.keys(config).sort()) {
             try {
                 let opts = config[busName];
                 // Приведение строкового представления пинов к получению их объектов                                   
@@ -134,8 +134,9 @@ class ClassDeviceManager {
                 }
                 opts.name = busName;
                 if (busName.startsWith('I2C')) H.I2Cbus.Service.AddBus(opts);
-                if (busName.startsWith('SPI')) H.SPIbus.Service.AddBus(opts);
-                if (busName.startsWith('UART')) H.UARTbus.Service.AddBus(opts);
+                else if (busName.startsWith('SPI')) H.SPIbus.Service.AddBus(opts);
+                else if (busName.startsWith('UART')) H.UARTbus.Service.AddBus(opts);
+                else throw 'Unsupported bus signature.'
 
             } catch (e) {
                 H.Logger.Service.Log({ service: 'DM', level: 'E',  msg: `Failed to init bus ${busName}: ${e}` });
@@ -357,7 +358,7 @@ class ClassDeviceManager {
         try {
             let device = new module(sensorConfig, sensorConfig);
             this.AddDevice(device);
-            return device._Channels.filter(_ch => Boolean(_ch));
+            return device._Channels;
         } catch (e) {
             H.Logger.Service.Log({ service: 'DM', level: 'E', msg: `Error creating ${id}: ${e}` });
         }

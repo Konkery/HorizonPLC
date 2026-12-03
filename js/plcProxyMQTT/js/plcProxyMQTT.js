@@ -22,7 +22,7 @@ class ClassProxyMQTT {
         this._DataSkipInterval = null;
         this._ReconnectInterval = null;
         // EVENTS
-        Object.on('connect', () => setTimeout(() => {_mqtt.connect();}, 2000));
+        Object.on('netReady', () => setTimeout(() => {_mqtt.connect();}, Process.GetRandomStartupInterval()));
         Object.on('proxymqtt-sub-sensorall', this.HandlerEvents_proxymqtt_sub_sensorall.bind(this));
         Object.on('all-data-raw-get', this.HandlerEvents_all_data_raw.bind(this)); 
         this._MQTT.on('connected',    this.OnConnected.bind(this));
